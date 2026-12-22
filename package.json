@@ -2,7 +2,7 @@
   "name": "llm-evaluation-observability-platform",
   "version": "1.0.0",
   "private": true,
-  "description": "Production-shaped LLM evaluation and observability dashboard for prompt quality, regression risk, traces, cost, latency, and human review.",
+  "description": "LLM evaluation dashboard demo on sample data. No model is called.",
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
