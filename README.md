@@ -24,7 +24,9 @@
 
 
 
-A production-shaped demo for tracking prompt quality, regression risk, traces, cost, latency, and human review across AI product workflows. Run locally in under two minutes — no API keys, no external services.
+A dashboard demo for deciding whether a new prompt version is ready: pass rate, regressions, cost, latency and human review, on invented data.
+
+> **What it is today:** the screen and the scoring rules. **It does not call or evaluate any AI model:** scores, traces, costs and latencies are sample data in `lib/demo-data.ts`. Reviewer actions are lost when the page is reloaded. Ingestion, scoring worker and database are not built.
 
 
 
@@ -33,20 +35,6 @@ A production-shaped demo for tracking prompt quality, regression risk, traces, c
 npm install && npm run dev   # open http://localhost:3000
 
 ```
-
-
-
-## Perfect for
-
-
-
-- **AI product teams** shipping prompt or model changes weekly who need a release gate that isn't just "does it feel better?"
-
-- **ML engineers** who want a structured regression testing loop with human sign-off before production
-
-- **CTOs and technical leads** evaluating what an internal LLM release process looks like before building one
-
-- **Founders** demoing AI quality controls to enterprise buyers who ask "how do you ensure outputs are safe?"
 
 
 
@@ -94,7 +82,7 @@ An internal console for AI product and engineering teams:
 
 | **Human review queue** | Prioritized by severity; reviewer can approve, mark needs fix, or ignore |
 
-| **Audit log** | Immutable history of every reviewer action with before/after status and note |
+| **Audit log** | On-screen history of reviewer actions with before/after status and note (not saved) |
 
 | **Observability view** | Error category breakdown, p95 latency, cost per 1k requests, failure rate |
 
@@ -162,11 +150,11 @@ All data is synthetic and deterministic. No API keys required.
 
 
 
-## System Architecture
+## Where this would fit
 
 
 
-This repo is the dashboard layer of a production eval system. The full data flow:
+Only the last box exists in this repo. The rest is the system it would need around it:
 
 
 
@@ -228,7 +216,7 @@ LLM Provider (OpenAI / Anthropic / Gemini)
 
 
 
-The demo runs the scoring worker logic in-browser with deterministic seed data so the full product workflow is visible without infrastructure setup.
+The scoring functions run in the browser on the sample data.
 
 
 
@@ -250,7 +238,7 @@ Scoring logic lives in `lib/evaluation-engine.ts` as pure, tested functions:
 
 - **`getDeploymentRecommendation(input)`** — deterministic ship / needs review / hold
 
-- **`applyReviewerAction(params)`** — returns updated test case + immutable audit event
+- **`applyReviewerAction(params)`** — returns updated test case + audit event
 
 
 
@@ -334,53 +322,10 @@ This repository uses synthetic projects, tickets, account signals, contract exce
 
 Off-the-shelf observability tools are great for individual developers experimenting with prompts. Internal tooling becomes valuable when the team needs custom release gates tied to product-specific metrics, a human review queue integrated with your existing workflow, and audit trails scoped to your deployment process — without routing production outputs through a third-party platform.
 
-## Architecture Decisions FAQ
+## Design notes
 
+**Which rules decide the recommendation?** Fixed thresholds in `lib/evaluation-engine.ts`: hold with any severe regression or a pass rate under 80%, ship from 90% with fewer than 3 pending reviews, otherwise review.
 
+**What gets compared?** For each sample case, a baseline score and a candidate score. Both are written in the sample data. Producing real scores (string checks, schema checks, a judge model) is not part of this repo.
 
-**Q: Why build a custom eval dashboard instead of using LangSmith, Arize, or Weights and Biases?**
-
-
-
-Third-party platforms work well when you are happy with their default metrics and do not mind routing production outputs off-premise. Teams that need custom release gates (e.g. block a deploy if retrieval recall drops below threshold on a domain-specific test set), proprietary cost attribution logic, or audit trails that stay inside their own infra reach the limits of hosted tools quickly. This codebase is a reference for what that internal platform looks like — it is not a claim that everyone should build their own.
-
-
-
-**Q: How are prompt regression tests structured — what exactly gets compared?**
-
-
-
-Each test fixture pairs an input (prompt template + variable set) with one or more expected output assertions — substring match, JSON schema validation, semantic similarity score, or a secondary LLM-as-judge call. Tests are versioned against prompt versions, so a graph of pass/fail rates over time shows exactly when a change to the prompt or the underlying model caused a regression. The same fixture set runs in CI on every push, making prompt changes as reviewable as code changes.
-
-
-
-**Q: Why store traces in PostgreSQL instead of a time-series DB like ClickHouse or TimescaleDB?**
-
-
-
-At the scale this demo targets (one team, hundreds of runs per day), PostgreSQL with appropriate indexes handles the query load without operational overhead. The schema is relational — a trace belongs to a prompt version, a version belongs to a prompt, a run has multiple spans — and those joins are cheap in PostgreSQL. ClickHouse becomes worth the operational cost when you are aggregating millions of rows per query in near real-time; at lower scale it is premature optimization.
-
-
-
-**Q: What is human review in this context — who reviews and at what point?**
-
-
-
-Human review is a queue that surfaces LLM outputs that scored below an automatic pass threshold on a configured metric — low confidence, flagged by the judge model, or sampled randomly for quality monitoring. The reviewer sees the input, the output, and the evaluation scores, and marks the result as acceptable or a regression. Accepted outputs can be promoted to golden examples in the test fixture set. The queue is the interface between automated evaluation and the subject-matter expert who defines what good looks like.
-
-
-
-**Q: Why Next.js for an observability dashboard instead of Grafana or Retool?**
-
-
-
-Grafana is excellent for infrastructure metrics from time-series sources (Prometheus, InfluxDB). LLM evaluation data is relational, not time-series — you want to pivot by prompt version, filter by model, and drill into individual traces with the full input/output. Retool would require a separate backend. Next.js gives a single deployment with API routes that query PostgreSQL directly, SSR for the initial page load, and full control over the UI without a no-code abstraction layer.
-
-
-
-**Q: How is cost tracked at the prompt-version level?**
-
-
-
-Each trace stores the token counts returned by the provider API (prompt tokens, completion tokens, model ID). Cost is computed at read time by joining against a model pricing table — so if provider pricing changes, historical cost estimates can be recalculated without re-running the traces. Aggregating by prompt version then shows which version is most efficient for a given quality level, making cost/quality tradeoff decisions explicit.
-
+**When does a person step in?** Cases marked for review appear in a queue ordered by severity; the reviewer approves, asks for a fix, or ignores, with a note.

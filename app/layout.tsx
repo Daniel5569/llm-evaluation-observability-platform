@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "LLM Evaluation & Observability Platform",
-  description: "Dashboard for LLM eval runs, regressions, traces, cost, latency, and human review."
+  description: "Dashboard demo for LLM eval runs. Sample data only: no model is called."
 };
 
 export default function RootLayout({

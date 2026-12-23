@@ -164,7 +164,7 @@ export function EvalDashboard() {
             <div>
               <h1 className="text-xl font-semibold text-ink">LLM Evaluation & Observability Platform</h1>
               <p className="mt-1 text-sm text-muted">
-                Prompt versions, eval runs, regressions, traces, cost, latency, and human review.
+                Prompt versions, eval runs, traces, cost and human review. Sample data: no model is called.
               </p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
